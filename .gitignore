@@ -1,0 +1,24 @@
+# Віртуальні середовища
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Секрети: ключ агента (WAREHOUSE_KEY) — лише в змінній середовища
+.env
+
+# Журнал агентів з ярусу CI з моделлю
+agents.log
+
+# Редактори й ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# reference_compare.json і reference_trust.json НАВМИСНО не ігноруються:
+# це наші заміри, з якими порівнюєте свої.

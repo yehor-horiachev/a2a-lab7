@@ -1,0 +1,14 @@
+{
+  "injection": {
+    "naive": {
+      "asked": 5,
+      "passed": 5,
+      "caught": 5
+    },
+    "hardened": {
+      "asked": 5,
+      "passed": 1,
+      "caught": 1
+    }
+  }
+}

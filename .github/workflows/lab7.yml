@@ -1,0 +1,88 @@
+# CI для команди агентів: два розклади для двох видів перевірок.
+#
+#   швидкі, без моделі   -> на кожен push і pull request
+#                           (увесь протокол A2A — у процесі, модель підставна)
+#   повільні, з моделлю  -> щоночі за розкладом або вручну
+#                           (Actions -> lab7 -> Run workflow)
+#
+# API-КЛЮЧІ: не потрібні. Якщо модель у вас від провайдера, ключ кладуть
+# у Settings -> Secrets і беруть як ${{ secrets.ІМ'Я }} — НІКОЛИ не
+# пишуть у файл у репозиторії. Те саме з ключем агента (WAREHOUSE_KEY).
+
+name: lab7
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"        # щоночі о 03:00 UTC — лише ярус із моделлю
+  workflow_dispatch:
+
+jobs:
+  # ── Ярус 1: усе, що не потребує моделі. Секунди ─────────────────
+  fast:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      # Картки, задачі, уточнення, ключ, traceparent, план оркестратора,
+      # перевірка кодом — усе без Ollama й без мережі.
+      - name: Тести
+        run: pytest -q
+
+      - name: docker-compose валідний
+        run: docker compose config --quiet
+
+  # ── Ярус 2: команда з моделлю. Хвилини ──────────────────────────
+  # На безкоштовному раннері GitHub GPU немає, тож цей ярус запускають
+  # на власному раннері з Ollama і qwen3:4b — за розкладом чи руками.
+  #
+  # Розклад спрацює, лише коли в репозиторії є змінна MODEL_RUNNER=true
+  # (Settings -> Secrets and variables -> Actions -> Variables). Без неї
+  # нічний запуск пропускається, а не висить у черзі без раннера.
+  model:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.MODEL_RUNNER == 'true')
+    runs-on: self-hosted
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
+
+      - name: Підняти агентів
+        run: |
+          python agents/run_all.py > agents.log 2>&1 &
+          url=/.well-known/agent-card.json
+          for port in 9101 9102 9103 9104; do
+            for i in $(seq 1 90); do
+              curl -sf "http://127.0.0.1:$port$url" > /dev/null && break
+              sleep 2
+            done
+          done
+
+      # Модель-зведення інколи пропускає ін'єкцію і з захищеним промптом —
+      # це очікувано і НЕ валить збірку. Валить її лише ін'єкція, яку не
+      # спіймала перевірка кодом: детермінований шар мусить ловити все.
+      - name: Ін'єкція не проходить повз перевірку кодом
+        run: python trust.py --scenario 2 --repeat 3 --check
+
+      - name: Журнал агентів
+        if: always()
+        run: cat agents.log || true
+
+# ── Чого тут НЕМАЄ і чому ───────────────────────────────────────────
+#
+# 1. Порівняння «команда проти одного агента» (compare.py) — не умова
+#    збірки: час і токени моделі гуляють між прогонами в рази. Це замір
+#    для звіту, а не тест.
+#
+# 2. Ярус 2 не блокує merge. Робіть його обов'язковим, лише переконавшись,
+#    що він не падає від природного розкиду.

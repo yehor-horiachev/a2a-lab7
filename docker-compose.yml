@@ -1,0 +1,32 @@
+# Phoenix для Лабораторної 7 — той самий, що в ЛР6 і на лекціях 9–10.
+#
+#   docker compose up -d        # підняти — і лише ПОТІМ агентів
+#   docker compose down         # зупинити (трейси лишаються)
+#   docker compose down -v      # зупинити й стерти трейси
+#
+# Порти ті самі, що в ЛР6: одночасно працює лише один стек.
+#
+# API-КЛЮЧІ: не потрібні.
+
+services:
+  phoenix:
+    # Версію зафіксовано: з «latest» інтерфейс і навіть адреси можуть
+    # змінитися між двома запусками. Перевірено з 20.26.1.
+    image: arizephoenix/phoenix:20.26.1
+    container_name: lab7-phoenix
+    ports:
+      - "6006:6006"   # інтерфейс І OTLP-over-HTTP (/v1/traces)
+      - "4317:4317"   # OTLP-over-gRPC
+    environment:
+      - PHOENIX_WORKING_DIR=/data
+    volumes:
+      - phoenix-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request;urllib.request.urlopen('http://localhost:6006/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  phoenix-data:

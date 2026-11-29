@@ -1,0 +1,23 @@
+# Залежності Лабораторної 7. Версії зафіксовано — перевірено з ними.
+#
+# Сама модель працює в Ollama (ставиться окремо: https://ollama.com),
+# Phoenix — у Docker (див. docker-compose.yml).
+#
+# API-КЛЮЧІ: не потрібні.
+
+a2a-sdk[http-server,telemetry]==1.3.1     # протокол A2A 1.0: сервер, клієнт, типи
+uvicorn==0.54.0                           # HTTP-сервер агентів
+requests==2.34.2
+
+# Агент «Склад» — на LangChain/LangGraph, як у Лекції 6
+langgraph==1.2.12
+langchain==1.4.3
+langchain-core==1.6.6
+langchain-ollama==1.1.0
+
+# Трейси — як у Лабораторній 6
+opentelemetry-sdk==1.45.1
+opentelemetry-exporter-otlp-proto-http==1.45.1
+opentelemetry-semantic-conventions==0.66b1
+
+pytest==9.1.1
