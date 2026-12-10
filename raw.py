@@ -19,7 +19,7 @@ import uuid
 import requests
 
 URL = "http://127.0.0.1:9101/"          # з картки: supportedInterfaces[0].url
-QUESTION = "Який середній чек за січень і лютий 2026 року?"
+QUESTION = "Скільки TEU відправлено у квітні 2026 року?"
 
 
 def rpc(method: str, params: dict, headers: dict) -> dict:

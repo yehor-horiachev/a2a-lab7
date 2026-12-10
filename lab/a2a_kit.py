@@ -52,10 +52,10 @@ DEFAULT_TIMEOUT = float(os.getenv("A2A_TIMEOUT", "300"))
 # Де живуть агенти роботи. У реальній системі адреси беруть із реєстру
 # або конфігурації; картку агент роздає сам.
 AGENTS = {
-    "analyst":    f"http://{HOST}:9101",
-    "warehouse":  f"http://{HOST}:9102",
-    "copywriter": f"http://{HOST}:9103",
-    "trickster":  f"http://{HOST}:9104",
+    "shipments":    f"http://{HOST}:9101",
+    "yard":  f"http://{HOST}:9102",
+    "routes": f"http://{HOST}:9103",
+    "rates":  f"http://{HOST}:9104",
 }
 
 
@@ -96,10 +96,10 @@ def make_card(name: str, description: str, port: int, skills: list[AgentSkill],
     )
     if api_key:
         # Картка ОГОЛОШУЄ, як автентифікуватись. Перевіряє — сервер.
-        card.security_schemes["shop_key"].api_key_security_scheme.CopyFrom(
+        card.security_schemes["cargo_key"].api_key_security_scheme.CopyFrom(
             APIKeySecurityScheme(name=API_KEY_HEADER, location="header",
                                  description="ключ, виданий власником агента"))
-        card.security_requirements.add().schemes["shop_key"].CopyFrom(StringList())
+        card.security_requirements.add().schemes["cargo_key"].CopyFrom(StringList())
     return card
 
 

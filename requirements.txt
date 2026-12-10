@@ -9,7 +9,7 @@ a2a-sdk[http-server,telemetry]==1.3.1     # протокол A2A 1.0: серве
 uvicorn==0.54.0                           # HTTP-сервер агентів
 requests==2.34.2
 
-# Агент «Склад» — на LangChain/LangGraph, як у Лекції 6
+# Агент «Склад терміналу» — на LangChain/LangGraph, як у Лекції 6
 langgraph==1.2.12
 langchain==1.4.3
 langchain-core==1.6.6

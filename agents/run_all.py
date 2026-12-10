@@ -2,7 +2,7 @@
 run_all.py — підняти агентів роботи в одному вікні.
 
     python agents/run_all.py                       # усіх чотирьох
-    python agents/run_all.py analyst warehouse     # лише цих
+    python agents/run_all.py shipments yard     # лише цих
 
 Кожен агент — окремий процес зі своїм портом, як і було б у житті: у
 різних команд, на різних машинах. Ctrl+C зупиняє всіх.
@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE.parent))
 # однакові падіння агентів.
 import lab  # noqa: E402,F401 — першим: перевіряє середовище й вимикає шумні спани SDK (див. lab/__init__.py)
 
-PORTS = {"analyst": 9101, "warehouse": 9102, "copywriter": 9103, "trickster": 9104}
+PORTS = {"shipments": 9101, "yard": 9102, "routes": 9103, "rates": 9104}
 
 
 def card_ready(port: int) -> bool:

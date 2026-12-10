@@ -2,8 +2,9 @@
 single.py — той самий запит без команди: ОДИН агент з усіма інструментами.
 
 Еталон для compare.py: скільки коштує й триває те саме, коли немає ні
-карток, ні протоколу, ні мережі між агентами. LangChain, як «Склад»;
-слоган агент пише сам.
+карток, ні протоколу, ні мережі між агентами. LangChain, як «Склад
+терміналу»; повідомлення клієнтові агент пише сам, а термін бере з
+інструмента transit_time.
 
     python single.py
 
@@ -27,49 +28,59 @@ from langchain_core.messages import HumanMessage  # noqa: E402
 from langchain_core.tools import tool  # noqa: E402
 from langchain_ollama import ChatOllama  # noqa: E402
 
-from lab import otel, shop  # noqa: E402
+from lab import otel, cargo  # noqa: E402
 from lab.lc_otel import OtelCallbacks  # noqa: E402
 
 SYSTEM = (
-    "Ти — помічник керівника інтернет-магазину; " + shop.DATA_RANGE + ". "
-    "Числа бери ЛИШЕ з інструментів: sales_metric (metric — revenue, "
-    "average_check, top_products або orders_count; start і end у форматі "
-    "YYYY-MM-DD) і low_stock або stock_of для складу. Слоган пиши сам: одне "
-    "коротке речення. Відповідай українською, коротким звітом."
+    "Ти — помічник керівника логістичного оператора; " + cargo.DATA_RANGE + ". "
+    "Числа бери ЛИШЕ з інструментів: shipment_metric (metric — teu_total, "
+    "shipments_count, average_teu або top_destinations; start і end у "
+    "форматі YYYY-MM-DD), low_stock або stock_of для порожніх контейнерів на "
+    "складі і transit_time для терміну доставки. Повідомлення клієнтові пиши "
+    "сам: одне коротке речення. Відповідай українською, коротким звітом."
 )
 
 
-@tool("sales_metric")
-def sales_metric(metric: str, start: str | None = None, end: str | None = None) -> str:
-    """Метрика продажів за період: виторг, середній чек, кількість, топ товарів."""
+@tool("shipment_metric")
+def shipment_metric(metric: str, start: str | None = None, end: str | None = None) -> str:
+    """Метрика відправлень за період: сума TEU, кількість, середнє, топ портів."""
     plan = {"metric": metric, "start": start, "end": end}
-    with otel.tool_span("sales_metric", plan) as sp:
-        result = json.dumps(shop.compute_metric(plan), ensure_ascii=False)
+    with otel.tool_span("shipment_metric", plan) as sp:
+        result = json.dumps(cargo.compute_metric(plan), ensure_ascii=False)
         sp.set_attribute("gen_ai.tool.call.result", result)
         return result
 
 
 @tool("low_stock")
 def low_stock() -> str:
-    """Товари, яких лишилось не більше за поріг дозамовлення."""
+    """Типи порожніх контейнерів, яких не більше за поріг: що підвезти з депо."""
     with otel.tool_span("low_stock") as sp:
-        result = json.dumps(shop.low_stock(), ensure_ascii=False)
+        result = json.dumps(cargo.low_stock(), ensure_ascii=False)
         sp.set_attribute("gen_ai.tool.call.result", result)
         return result
 
 
 @tool("stock_of")
-def stock_of(product: str) -> str:
-    """Скільки одиниць товару лишилось на складі."""
-    with otel.tool_span("stock_of", {"product": product}) as sp:
-        result = json.dumps(shop.stock_of(product), ensure_ascii=False)
+def stock_of(container_type: str) -> str:
+    """Скільки порожніх контейнерів типу (напр. 40HC) на складі."""
+    with otel.tool_span("stock_of", {"container_type": container_type}) as sp:
+        result = json.dumps(cargo.stock_of(container_type), ensure_ascii=False)
+        sp.set_attribute("gen_ai.tool.call.result", result)
+        return result
+
+
+@tool("transit_time")
+def transit_time(port: str) -> str:
+    """Нормативний термін доставки з Одеси до порту, діб."""
+    with otel.tool_span("transit_time", {"port": port}) as sp:
+        result = json.dumps(cargo.transit_time(port), ensure_ascii=False)
         sp.set_attribute("gen_ai.tool.call.result", result)
         return result
 
 
 LLM = ChatOllama(model=otel.MODEL, base_url=otel.OLLAMA_URL, reasoning=True,
                  num_ctx=otel.NUM_CTX, temperature=0, callbacks=[OtelCallbacks()])
-AGENT = create_agent(model=LLM, tools=[sales_metric, low_stock, stock_of],
+AGENT = create_agent(model=LLM, tools=[shipment_metric, low_stock, stock_of, transit_time],
                      system_prompt=SYSTEM)
 
 

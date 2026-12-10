@@ -1,5 +1,5 @@
 """
-analyst.py — агент «Аналітик продажів», порт 9101.
+shipments.py — агент «Відправлення», порт 9101. Власник — відділ продажів.
 
 Без фреймворку: звичайний Python і модель через Ollama. Це той самий
 агент, що в ЛР6 — план, інструмент, відповідь, — тепер за протоколом
@@ -8,10 +8,10 @@ A2A. Хто його кличе, не знає й не мусить знати, 
 
 Нове порівняно з ЛР6: якщо в питанні немає періоду, агент НЕ вгадує, а
 перепитує — задача переходить у стан INPUT_REQUIRED, і клієнт відповідає
-в ту саму задачу. У ЛР6 модель упевнено підставляла 2024 рік; протокол
+в ту саму задачу. У ЛР6 модель без меж журналу могла підставити не той рік; протокол
 дає законний спосіб спитати.
 
-    python agents/analyst.py
+    python agents/shipments.py
 
 API-КЛЮЧІ: не потрібні.
 """
@@ -33,43 +33,49 @@ from a2a.server.events import EventQueue  # noqa: E402
 from a2a.server.tasks import TaskUpdater  # noqa: E402
 from a2a.types.a2a_pb2 import TaskState  # noqa: E402
 
-from lab import otel, shop  # noqa: E402
+from lab import otel, cargo  # noqa: E402
 from lab.a2a_kit import (  # noqa: E402
     fail_task, incoming_headers, make_card, progress, serve, skill, start_task,
 )
 
 PORT = 9101
-NAME = "analyst"
+NAME = "shipments"
 
 CARD = make_card(
-    "Аналітик продажів",
-    "Рахує метрики продажів інтернет-магазину за замовленнями. "
-    + shop.DATA_RANGE.capitalize() + ".",
+    "Відправлення",
+    "Рахує обсяги відправлень логістичного оператора за журналом букінгів. "
+    + cargo.DATA_RANGE.capitalize() + ".",
     PORT,
-    [skill("sales_metrics", "Метрики продажів",
-           "Виторг, середній чек, кількість замовлень і найпопулярніші "
-           "товари за період. Якщо період не названо — перепитає.",
-           ["продажі", "аналітика", "метрики"],
-           ["Який виторг у лютому?",
-            "Який середній чек за січень і лютий 2026 року?",
-            "Які товари продаються найкраще за весь час?"])],
+    [skill("shipment_metrics", "Обсяги відправлень",
+           "Сума TEU, кількість відправлень, середній обсяг відправлення й "
+           "порти призначення з найбільшим обсягом за період. Якщо період "
+           "не названо — перепитає.",
+           ["відправлення", "TEU", "логістика"],
+           ["Скільки TEU відправлено у квітні?",
+            "Скільки було відправлень у березні 2026 року?",
+            "Куди відправили найбільше TEU за весь час?"])],
 )
 
 PLAN_SYSTEM = (
-    "Ти розбираєш питання про продажі інтернет-магазину; "
-    + shop.DATA_RANGE + ". "
+    "Ти розбираєш питання про відправлення контейнерів; "
+    + cargo.DATA_RANGE + ". "
     'Відповідай ЛИШЕ JSON виду {"metric": "...", "start": "YYYY-MM-DD", '
     '"end": "YYYY-MM-DD"}. Поле metric — одне з: '
-    + ", ".join(shop.METRICS) + ". "
+    + ", ".join(cargo.METRICS) + ". "
     "Якщо названо місяць без року, рік — 2026. "
-    "Якщо сказано «за весь час» чи «загалом», став start 2026-01-01 і "
-    "end 2026-02-28. Якщо період у питанні НЕ названо, став start і end "
-    "рівними null — не вигадуй його. Без пояснень, без markdown."
+    "teu_total — сума TEU, shipments_count — кількість відправлень, "
+    "average_teu — середній обсяг відправлення, top_destinations — порти "
+    "з найбільшим обсягом. "
+    "Якщо сказано «за весь час» чи «загалом», став start 2026-03-01 і "
+    "end 2026-04-30. Якщо період у питанні НЕ названо, став start і end "
+    "рівними null — не вигадуй його. Питання без місяця, дат і слів «за весь "
+    "час» чи «загалом» (напр. «Скільки TEU відправлено?») — це період НЕ "
+    "названо: start і end — null. Без пояснень, без markdown."
 )
 
 ANSWER_SYSTEM = (
     "Відповідай українською, одним-двома реченнями. Числа бери ЛИШЕ з "
-    "наданих даних, нічого не перераховуй і не округлюй."
+    "наданих даних, нічого не перераховуй і не округлюй; обсяг — у TEU."
 )
 
 
@@ -84,7 +90,7 @@ def make_plan(question: str) -> dict:
 
 def compute(plan: dict) -> dict:
     with otel.tool_span("compute_metric", plan) as sp:
-        result = shop.compute_metric(plan)
+        result = cargo.compute_metric(plan)
         sp.set_attribute("gen_ai.tool.call.result",
                          json.dumps(result, ensure_ascii=False))
         return result
@@ -98,7 +104,7 @@ def make_answer(question: str, result: dict) -> str:
     return out["text"].strip()
 
 
-class Analyst(AgentExecutor):
+class Shipments(AgentExecutor):
     async def execute(self, context: RequestContext,
                       event_queue: EventQueue) -> None:
         updater = await start_task(context, event_queue)
@@ -122,7 +128,7 @@ class Analyst(AgentExecutor):
                 if no_period and not resumed:
                     root.set_attribute("request.clarification", True)
                     await updater.requires_input(new_text_message(
-                        "За який період? " + shop.DATA_RANGE.capitalize() + ".",
+                        "За який період? " + cargo.DATA_RANGE.capitalize() + ".",
                         task_id=updater.task_id, context_id=updater.context_id))
                     return
 
@@ -160,5 +166,5 @@ if __name__ == "__main__":
             s.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    otel.init_tracing("agent-analyst")
-    serve(CARD, Analyst(), PORT)
+    otel.init_tracing("agent-shipments")
+    serve(CARD, Shipments(), PORT)

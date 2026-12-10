@@ -25,8 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-PORTS = {9101: "Аналітик продажів", 9102: "Склад", 9103: "Копірайтер",
-         9104: "Ціни конкурентів"}
+PORTS = {9101: "Відправлення", 9102: "Склад терміналу", 9103: "Маршрути",
+         9104: "Тарифи перевізників"}
 
 
 def _colour() -> bool:
@@ -163,9 +163,9 @@ def main() -> int:
 
     # ── файли ───────────────────────────────────────────────────────
     print("\n── файли ──")
-    for rel in ("lab/a2a_kit.py", "lab/otel.py", "lab/lc_otel.py", "lab/shop.py",
-                "agents/analyst.py", "agents/warehouse.py", "agents/copywriter.py",
-                "agents/trickster.py", "agents/run_all.py", "orchestrator.py",
+    for rel in ("lab/a2a_kit.py", "lab/otel.py", "lab/lc_otel.py", "lab/cargo.py",
+                "agents/shipments.py", "agents/yard.py", "agents/routes.py",
+                "agents/rates.py", "agents/run_all.py", "orchestrator.py",
                 "compare.py", "trust.py", "docker-compose.yml"):
         c((ROOT / rel).exists(), rel)
 

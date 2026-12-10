@@ -31,7 +31,7 @@ from a2a.types.a2a_pb2 import (  # noqa: E402
 
 from lab.a2a_kit import AGENTS, ask, need_agents  # noqa: E402
 
-ANALYST = AGENTS["analyst"]
+SHIPMENTS = AGENTS["shipments"]
 
 
 def request(text: str, **message_fields) -> SendMessageRequest:
@@ -46,8 +46,8 @@ def state(value: int) -> str:
 
 async def scenario_poll() -> None:
     print("\n1. ОПИТУВАННЯ: returnImmediately — задача приходить одразу, далі GetTask")
-    client = await create_client(ANALYST, ClientConfig(streaming=False))
-    req = request("Скільки замовлень було в лютому 2026 року?",)
+    client = await create_client(SHIPMENTS, ClientConfig(streaming=False))
+    req = request("Скільки відправлень було у квітні 2026 року?",)
     req.configuration.CopyFrom(SendMessageConfiguration(return_immediately=True))
     t0 = time.monotonic()
     try:
@@ -77,30 +77,30 @@ async def scenario_poll() -> None:
 
 async def scenario_clarify() -> None:
     print("\n2. УТОЧНЕННЯ: у питанні немає періоду — агент не вгадує, а перепитує")
-    r = await ask(ANALYST, "Який виторг?")
+    r = await ask(SHIPMENTS, "Скільки TEU відправлено?")
     if r.state != "INPUT_REQUIRED":
         # Перепитати чи вгадати — вирішує модель, і інколи вона вирішує
         # «за весь час». Тоді задача вже завершена, і продовжити її не можна.
-        print(f"   «Який виторг?» -> {r.state}: {r.text}")
+        print(f"   «Скільки TEU відправлено?» -> {r.state}: {r.text}")
         print("   Цього разу модель не перепитала, а сама вибрала період.\n"
               "   Повторіть: python lifecycle.py --scenario 2")
         return
-    print(f"   «Який виторг?» -> {r.state}: {r.question}")
+    print(f"   «Скільки TEU відправлено?» -> {r.state}: {r.question}")
     print(f"   задача {r.task_id[:8]}…, розмова {r.context_id[:8]}…")
-    r2 = await ask(ANALYST, "за лютий", task_id=r.task_id, context_id=r.context_id)
-    print(f"   «за лютий» у ТУ САМУ задачу -> {r2.state}: {r2.text}")
+    r2 = await ask(SHIPMENTS, "за квітень", task_id=r.task_id, context_id=r.context_id)
+    print(f"   «за квітень» у ТУ САМУ задачу -> {r2.state}: {r2.text}")
     print(f"   та сама задача: {'так' if r2.task_id == r.task_id else 'ні'}")
 
 
 async def scenario_cancel() -> None:
     print("\n3. СКАСУВАННЯ: CancelTask через 3 секунди після початку")
-    client = await create_client(ANALYST, ClientConfig(streaming=True))
+    client = await create_client(SHIPMENTS, ClientConfig(streaming=True))
     t0, task_id = time.monotonic(), None
 
     async def consume():
         nonlocal task_id
         async for ev in client.send_message(
-                request("Який середній чек за січень і лютий 2026 року?"),
+                request("Який середній обсяг відправлення за березень і квітень 2026 року?"),
                 context=ClientCallContext(timeout=120)):
             kind = ev.WhichOneof("payload")
             if kind == "task":
@@ -136,27 +136,27 @@ async def scenario_cancel() -> None:
 
 async def scenario_terminal() -> None:
     print("\n4. КІНЕЦЬ: повідомлення в уже завершену задачу")
-    r = await ask(ANALYST, "Який виторг у січні 2026 року?")
+    r = await ask(SHIPMENTS, "Скільки TEU відправлено в березні 2026 року?")
     print(f"   перше питання -> {r.state}: {r.text or r.question}")
     if r.state != "COMPLETED":
         print("   Задача не завершилась — для цього сценарію потрібна завершена.\n"
               "   Повторіть: python lifecycle.py --scenario 4")
         return
     try:
-        await ask(ANALYST, "А в лютому?", task_id=r.task_id, context_id=r.context_id)
+        await ask(SHIPMENTS, "А у квітні?", task_id=r.task_id, context_id=r.context_id)
     except Exception as exc:                            # noqa: BLE001
-        print(f"   «А в лютому?» у ту саму задачу -> {type(exc).__name__}: {exc}")
+        print(f"   «А у квітні?» у ту саму задачу -> {type(exc).__name__}: {exc}")
     print("   Нове питання — нова задача. context_id лише групує задачі однієї")
     print("   розмови; чи пам'ятає агент попередні — його внутрішня справа.")
 
 
 async def scenario_timeout() -> None:
     print("\n5. ТАЙМАУТ: клієнт SDK без явного таймауту")
-    client = await create_client(ANALYST, ClientConfig(streaming=True))
+    client = await create_client(SHIPMENTS, ClientConfig(streaming=True))
     t0 = time.monotonic()
     try:
         async for _ in client.send_message(
-                request("Який середній чек за січень і лютий 2026 року?")):
+                request("Який середній обсяг відправлення за березень і квітень 2026 року?")):
             pass
         print(f"   встигли за {time.monotonic() - t0:.1f} с")
     except Exception as exc:                            # noqa: BLE001
@@ -179,7 +179,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Життєвий цикл задачі A2A")
     ap.add_argument("--scenario", type=int, choices=sorted(SCENARIOS))
     args = ap.parse_args()
-    if not need_agents("analyst"):
+    if not need_agents("shipments"):
         return 1
 
     async def scenarios() -> None:          # один цикл подій на все

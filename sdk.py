@@ -25,8 +25,8 @@ from google.protobuf.json_format import MessageToDict  # noqa: E402
 
 from lab.a2a_kit import AGENTS, need_agents  # noqa: E402
 
-BASE = AGENTS["analyst"]                    # http://127.0.0.1:9101
-QUESTION = "Який середній чек за січень і лютий 2026 року?"
+BASE = AGENTS["shipments"]                    # http://127.0.0.1:9101
+QUESTION = "Скільки було відправлень у березні 2026 року?"
 
 
 async def main() -> None:
@@ -62,6 +62,6 @@ if __name__ == "__main__":
             s.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    if not need_agents("analyst"):
+    if not need_agents("shipments"):
         sys.exit(1)
     asyncio.run(main())

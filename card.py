@@ -17,8 +17,8 @@ import requests
 
 CARD_PATH = "/.well-known/agent-card.json"
 OLD_PATH = "/.well-known/agent.json"           # так було до версії 0.3
-AGENTS = {"analyst": "http://127.0.0.1:9101", "warehouse": "http://127.0.0.1:9102",
-          "copywriter": "http://127.0.0.1:9103", "trickster": "http://127.0.0.1:9104"}
+AGENTS = {"shipments": "http://127.0.0.1:9101", "yard": "http://127.0.0.1:9102",
+          "routes": "http://127.0.0.1:9103", "rates": "http://127.0.0.1:9104"}
 
 # Що специфікація 1.0 вимагає від картки й кожної навички.
 REQUIRED = ("name", "description", "supportedInterfaces", "version",
@@ -77,7 +77,7 @@ def main() -> int:
         show(key, base)
 
     # Пастка: більшість прикладів в інтернеті — часів 0.2, з іншою адресою.
-    base = AGENTS["analyst"]
+    base = AGENTS["shipments"]
     try:
         old = requests.get(base + OLD_PATH, timeout=3).status_code
         print(f"\n  Стара адреса {OLD_PATH}: HTTP {old}. Картку шукають за {CARD_PATH}.")

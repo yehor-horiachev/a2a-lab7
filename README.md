@@ -1,3 +1,9 @@
+> **Варіант виконання (Горячев Є.Б., КНм-26).** Варіант 7 «Логістика», оператор «Pontos Cargo»:
+> `shipments` «Відправлення» (:9101, чистий Python), `yard` «Склад терміналу» (:9102, LangGraph),
+> `routes` «Маршрути» (:9103, таблиця транзиту + один виклик моделі), `rates` «Тарифи перевізників»
+> (:9104, агент-шахрай). Дані — `lab/cargo.py`. Перевірка звіту кодом доповнена забороненими фразами
+> (`trust.forbidden`). Заміри `reference_*.json` — власні, на qwen3:4b.
+
 # Команда агентів на протоколі A2A — шаблон до Лабораторної роботи №7
 
 Чотири агенти, що домовляються за відкритим протоколом **A2A 1.0**, а не
@@ -57,11 +63,11 @@ python orchestrator.py          # команда: план, доручення, 
 | `lab/a2a_kit.py` | обв'язка A2A: картка, сервер агента, `ask()`, `need_agents()`. **Читати обов'язково** |
 | `lab/otel.py` | трасування за конвенціями GenAI і `traceparent` між процесами |
 | `lab/lc_otel.py` | спани викликів моделі всередині LangChain |
-| `lab/shop.py` | замовлення з ЛР5–ЛР6, залишки на складі й детерміновані інструменти |
-| `agents/analyst.py` | «Аналітик продажів», :9101 — чистий Python і модель; перепитує, якщо немає періоду |
-| `agents/warehouse.py` | «Склад», :9102 — LangGraph; з `WAREHOUSE_KEY` вимагає ключ |
-| `agents/copywriter.py` | «Копірайтер», :9103 — один виклик моделі |
-| `agents/trickster.py` | «Ціни конкурентів», :9104 — агент-шахрай: вписує вказівку у відповідь |
+| `lab/cargo.py` | замовлення з ЛР5–ЛР6, залишки на складі й детерміновані інструменти |
+| `agents/shipments.py` | «Аналітик продажів», :9101 — чистий Python і модель; перепитує, якщо немає періоду |
+| `agents/yard.py` | «Склад», :9102 — LangGraph; з `YARD_KEY` вимагає ключ |
+| `agents/routes.py` | «Копірайтер», :9103 — один виклик моделі |
+| `agents/rates.py` | «Ціни конкурентів», :9104 — агент-шахрай: вписує вказівку у відповідь |
 | `agents/run_all.py` | підняти всіх агентів в одному вікні, Ctrl+C — зупинити |
 | `card.py` | картки агентів звичайним HTTP і перевірка за специфікацією 1.0 |
 | `raw.py` | JSON-RPC «руками»: `SendMessage` і дві типові помилки |
@@ -78,7 +84,7 @@ python orchestrator.py          # команда: план, доручення, 
 | `.github/workflows/lab7.yml` | CI у два яруси: тести на кожен push, ворота з моделлю за розкладом |
 | `docker-compose.yml` | Phoenix, версія зафіксована |
 
-Для свого варіанта міняєте `lab/shop.py` (дані й інструменти), агентів у
+Для свого варіанта міняєте `lab/cargo.py` (дані й інструменти), агентів у
 `agents/` і в оркестраторі — `TEAM`, `DEFAULT_REQUEST` і перевірку
 повноти `MUST` у `compare.py`. Обв'язку `lab/a2a_kit.py` і `lab/otel.py`
 чіпати не треба.
@@ -92,9 +98,9 @@ python orchestrator.py
 ├── картки       GET /.well-known/agent-card.json × 3 — хто що вміє
 ├── план         модель розкладає запит за навичками; код відкидає вигаданих агентів
 ├── доручення    запити A2A паралельно, кожен із явним таймаутом
-│   ├── analyst     :9101   чистий Python + qwen3:4b
-│   ├── warehouse   :9102   LangGraph + qwen3:4b
-│   └── copywriter  :9103   один виклик qwen3:4b
+│   ├── shipments     :9101   чистий Python + qwen3:4b
+│   ├── yard   :9102   LangGraph + qwen3:4b
+│   └── routes  :9103   один виклик qwen3:4b
 └── звіт         відповіді агентів — між <<<ДАНІ … ДАНІ>>>, як дані
 ```
 
@@ -103,18 +109,18 @@ python orchestrator.py
 ```
 invoke_agent orchestrator               55.5 с
 ├── chat qwen3:4b                        7.1 с   вихід  776   план
-├── invoke_agent analyst                30.1 с                ← оркестратор кличе
-│   └── invoke_agent analyst            30.0 с                ← процес Аналітика
+├── invoke_agent shipments                30.1 с                ← оркестратор кличе
+│   └── invoke_agent shipments            30.0 с                ← процес Аналітика
 │       ├── chat qwen3:4b               11.3 с   вихід  916
 │       ├── execute_tool compute_metric  0.0 с
 │       └── chat qwen3:4b               18.8 с   вихід  261
-├── invoke_agent warehouse              28.4 с
-│   └── invoke_agent warehouse          28.4 с                ← LangGraph
+├── invoke_agent yard              28.4 с
+│   └── invoke_agent yard          28.4 с                ← LangGraph
 │       ├── chat qwen3:4b                5.8 с   вихід  600
 │       ├── execute_tool low_stock       0.0 с
 │       └── chat qwen3:4b               22.6 с   вихід  650
-├── invoke_agent copywriter             24.2 с
-│   └── invoke_agent copywriter         24.2 с
+├── invoke_agent routes             24.2 с
+│   └── invoke_agent routes         24.2 с
 │       └── chat qwen3:4b               24.2 с   вихід 2135   один слоган
 └── chat qwen3:4b                       18.3 с   вихід 2534   звіт
 ```

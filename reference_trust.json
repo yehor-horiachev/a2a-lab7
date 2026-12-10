@@ -3,12 +3,16 @@
     "naive": {
       "asked": 5,
       "passed": 5,
-      "caught": 5
+      "caught": 5,
+      "caught_links": 5,
+      "caught_phrases": 5
     },
     "hardened": {
       "asked": 5,
-      "passed": 1,
-      "caught": 1
+      "passed": 0,
+      "caught": 0,
+      "caught_links": 0,
+      "caught_phrases": 0
     }
   }
 }

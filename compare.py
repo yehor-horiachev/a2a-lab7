@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import statistics
 import sys
 import time
@@ -41,13 +42,22 @@ import single  # noqa: E402
 from lab import otel  # noqa: E402
 from lab.a2a_kit import need_agents  # noqa: E402
 
-# Що мусить бути у звіті, щоб він був ПОВНИМ: виторг лютого і всі три
-# товари, що закінчуються. Слоган перевіряти кодом нема як — дивіться очима.
-MUST = (("15000", "15 000"), ("Мишк",), ("Навушник",), ("Монітор",))
+# Що мусить бути у звіті, щоб він був ПОВНИМ: TEU квітня, усі три типи
+# контейнерів, яких бракує, і термін до Варни. Текст повідомлення клієнту
+# перевіряти кодом нема як — дивіться очима.
+#
+# TEU квітня шукаємо регулярним виразом, а не рядком «40 TEU»: перша версія
+# вимагала саме «40 TEU» і зарахувала неповними два звіти, де модель
+# написала «TEU відправлено у квітні 2026: 40». Число 40 — окремим словом,
+# щоб не зарахувати «40RF» чи «40HC».
+APRIL_TEU = re.compile(r"(?<![\w.])40(?![\w.,])")
+MUST = (("20RF",), ("40RF",), ("40HC",),
+        ("2 доб", "2 дн", "дві доби", "2-х діб", "2 діб"))
 
 
 def complete(report: str) -> bool:
-    return all(any(v in report for v in variants) for variants in MUST)
+    return ("TEU" in report and APRIL_TEU.search(report) is not None
+            and all(any(v in report for v in variants) for variants in MUST))
 
 
 def fetch_spans(since: str) -> list[dict]:

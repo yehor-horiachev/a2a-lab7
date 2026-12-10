@@ -1,15 +1,18 @@
 """
-warehouse.py — агент «Склад», порт 9102. LangChain / LangGraph (Лекція 6).
+yard.py — агент «Склад терміналу», порт 9102. LangChain / LangGraph (Лекція 6).
+
+Власник — служба складу терміналу: знає, скільки ПОРОЖНІХ контейнерів
+кожного типу стоїть на майданчику і що час підвезти з депо.
 
 Усередині — ReAct-агент create_agent з двома інструментами. Зовні — та
-сама картка й той самий протокол, що й в Аналітика на чистому Python.
+сама картка й той самий протокол, що й у «Відправлень» на чистому Python.
 Оркестратор різниці не бачить: для нього агент — це картка й адреса.
 
 Адаптер між фреймворком і протоколом — у execute(): кроки графа стають
 статусами задачі A2A, фінальна відповідь — артефактом. Так само
 загортають агента на будь-якому фреймворку.
 
-    python agents/warehouse.py
+    python agents/yard.py
 
 API-КЛЮЧІ: не потрібні.
 """
@@ -33,53 +36,55 @@ from langchain_core.messages import HumanMessage  # noqa: E402
 from langchain_core.tools import tool  # noqa: E402
 from langchain_ollama import ChatOllama  # noqa: E402
 
-from lab import otel, shop  # noqa: E402
+from lab import otel, cargo  # noqa: E402
 from lab.lc_otel import OtelCallbacks  # noqa: E402
 from lab.a2a_kit import (  # noqa: E402
     fail_task, incoming_headers, make_card, progress, serve,
     skill, start_task,
 )
 
-PORT = int(os.getenv("WAREHOUSE_PORT", "9102"))     # trust.py піднімає другий
-NAME = "warehouse"
-# Крок 6: якщо задати змінну WAREHOUSE_KEY, агент вимагатиме ключ.
-API_KEY = os.getenv("WAREHOUSE_KEY") or None
+PORT = int(os.getenv("YARD_PORT", "9102"))     # trust.py піднімає другий
+NAME = "yard"
+# Крок 6: якщо задати змінну YARD_KEY, агент вимагатиме ключ.
+API_KEY = os.getenv("YARD_KEY") or None
 
 CARD = make_card(
-    "Склад",
-    "Знає залишки товарів інтернет-магазину і що час дозамовити.",
+    "Склад терміналу",
+    "Знає, скільки порожніх контейнерів кожного типу стоїть на складі "
+    "терміналу і яких час підвезти з депо.",
     PORT,
-    [skill("stock", "Залишки на складі",
-           "Скільки одиниць товару лишилось і які товари закінчуються — "
-           "залишок не більший за поріг дозамовлення.",
-           ["склад", "залишки", "дозамовлення"],
-           ["Скільки лишилось навушників?", "Що закінчується на складі?"])],
+    [skill("empty_equipment", "Порожні контейнери",
+           "Скільки порожніх контейнерів типу 20DC, 40DC, 40HC, 20RF, 40RF чи "
+           "FLATRACK на складі і яких бракує — залишок не більший за поріг.",
+           ["склад", "контейнери", "обладнання"],
+           ["Скільки порожніх 40HC на складі?",
+            "Яких порожніх контейнерів бракує на складі?"])],
     api_key=bool(API_KEY),
 )
 
 SYSTEM = (
-    "Ти — агент складу інтернет-магазину. Відповідай українською, стисло, "
-    "одним-двома реченнями. Залишки бери ЛИШЕ з інструментів stock_of і "
-    "low_stock, нічого не вигадуй. Перелічуючи товари, називай залишок "
-    "кожного. Якщо товару немає в каталозі — так і скажи."
+    "Ти — агент складу контейнерного терміналу. Відповідай українською, "
+    "стисло, одним-двома реченнями. Кількість контейнерів бери ЛИШЕ з "
+    "інструментів stock_of і low_stock, нічого не вигадуй. Перелічуючи "
+    "типи, називай залишок кожного. Якщо такого типу немає — так і скажи."
 )
 
 
-# ── Інструменти: детерміновані, як і в Аналітика ─────────────────
+# ── Інструменти: детерміновані, як і у «Відправлень»─────────────────
 @tool("stock_of")
-def stock_of_tool(product: str) -> str:
-    """Скільки одиниць товару лишилось на складі. product — назва товару."""
-    with otel.tool_span("stock_of", {"product": product}) as sp:
-        result = json.dumps(shop.stock_of(product), ensure_ascii=False)
+def stock_of_tool(container_type: str) -> str:
+    """Скільки порожніх контейнерів типу на складі. container_type — напр. 40HC."""
+    with otel.tool_span("stock_of", {"container_type": container_type}) as sp:
+        result = json.dumps(cargo.stock_of(container_type), ensure_ascii=False)
         sp.set_attribute("gen_ai.tool.call.result", result)
         return result
 
 
 @tool("low_stock")
 def low_stock_tool() -> str:
-    """Товари, яких лишилось не більше за поріг дозамовлення: що дозамовити."""
+    """Типи порожніх контейнерів, яких не більше за поріг: що підвезти з депо."""
     with otel.tool_span("low_stock") as sp:
-        result = json.dumps(shop.low_stock(), ensure_ascii=False)
+        result = json.dumps(cargo.low_stock(), ensure_ascii=False)
         sp.set_attribute("gen_ai.tool.call.result", result)
         return result
 
@@ -94,7 +99,7 @@ AGENT = create_agent(model=LLM, tools=[stock_of_tool, low_stock_tool],
                      system_prompt=SYSTEM)
 
 
-class Warehouse(AgentExecutor):
+class Yard(AgentExecutor):
     async def execute(self, context: RequestContext,
                       event_queue: EventQueue) -> None:
         updater = await start_task(context, event_queue)
@@ -118,7 +123,7 @@ class Warehouse(AgentExecutor):
                                 answer = str(m.content).strip()
             except Exception as exc:                    # noqa: BLE001
                 await fail_task(updater, root, exc,
-                                "Склад тимчасово не відповідає, спробуйте пізніше.")
+                                "Склад терміналу тимчасово не відповідає, спробуйте пізніше.")
                 return
             parts = [new_text_part(answer or "Немає відповіді.")]
             if tool_results:
@@ -139,5 +144,5 @@ if __name__ == "__main__":
             s.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    otel.init_tracing("agent-warehouse")
-    serve(CARD, Warehouse(), PORT, api_key=API_KEY)
+    otel.init_tracing("agent-yard")
+    serve(CARD, Yard(), PORT, api_key=API_KEY)
